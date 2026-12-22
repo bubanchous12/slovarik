@@ -98,6 +98,8 @@
   .grow .name { flex: 1; text-align: left; overflow-wrap: anywhere; }
   .grow .state { color: var(--link); font-size: 13px; }
   .toast { z-index: 40; }
+  .toast.act { pointer-events: auto; width: max-content; }
+  .toast button { background: none; color: #7cc4ff; font-weight: 600; padding: 4px 0 4px 14px; }
   .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid currentColor;
     border-right-color: transparent; border-radius: 50%; animation: r .7s linear infinite; vertical-align: -3px; }
   @keyframes r { to { transform: rotate(360deg); } }
@@ -384,30 +386,89 @@ const notify = (t = "success") => { try { tg?.HapticFeedback?.notificationOccurr
 
 /* ================== Хранилище ==================
    В Telegram — CloudStorage (без своего сервера, у каждого пользователя своё).
-   Лимит одного значения 4096 символов, поэтому словарь режется на куски c0, c1, …
-   В обычном браузере (для проверки) — localStorage. */
-const CHUNK = 4000;
+   В обычном браузере (для проверки) — localStorage.
+
+   Словарь лежит кусками в двух местах по очереди: s_a_0, s_a_1, … и s_b_0, s_b_1, …
+   Ключ cur говорит, какое из них действующее. Новая версия пишется в свободное место, читается
+   обратно, сверяется, и только потом cur переключается. Если приложение закрыли или пропала связь
+   посреди сохранения, действует прежняя целая версия.
+   Раз в день прежний словарь дополнительно копируется в s_d_* (ключ bak). */
+const CHUNK = 1300;        // лимит значения 4096; берём с запасом на многобайтные буквы
 const useCloud = inTelegram && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9");
 const cs = useCloud ? tg.CloudStorage : null;
+const op = run => new Promise((ok, no) => {
+  const timer = setTimeout(() => no("облако не отвечает"), 15000);
+  const done = (e, v) => { clearTimeout(timer); e ? no(e) : ok(v); };
+  try { run(done); } catch (e) { done(e.message || "ошибка"); }
+});
 const cloud = {
-  get: k => new Promise((ok, no) => cs.getItem(k, (e, v) => e ? no(e) : ok(v))),
-  getMany: ks => new Promise((ok, no) => cs.getItems(ks, (e, v) => e ? no(e) : ok(v))),
-  set: (k, v) => new Promise((ok, no) => cs.setItem(k, v, (e) => e ? no(e) : ok())),
-  del: ks => new Promise((ok, no) => cs.removeItems(ks, (e) => e ? no(e) : ok())),
+  get: k => op(f => cs.getItem(k, f)),
+  getMany: ks => op(f => cs.getItems(ks, f)),
+  keys: () => op(f => cs.getKeys(f)),
+  set: (k, v) => op(f => cs.setItem(k, v, f)),
 };
-let savedChunks = [];
-
-async function loadWords() {
-  if (!useCloud) {
-    try { return JSON.parse(localStorage.getItem("dict-words") || "[]"); } catch { return []; }
-  }
-  const n = parseInt(await cloud.get("n")) || 0;
-  if (!n) return [];
-  const keys = Array.from({ length: n }, (_, i) => "c" + i);
+async function readKeys(keys) {
   const got = {};
   for (let i = 0; i < keys.length; i += 100) Object.assign(got, await cloud.getMany(keys.slice(i, i + 100)));
-  savedChunks = keys.map(k => got[k] || "");
-  return JSON.parse(savedChunks.join(""));   // при ошибке — исключение, а не пустой словарь
+  return keys.map(k => got[k] || "");
+}
+function splitChunks(json) {
+  const out = [];
+  for (let i = 0; i < json.length;) {
+    let j = Math.min(i + CHUNK, json.length);
+    // не режем по пробелу (облако может его обрезать) и посреди эмодзи
+    while (j < json.length && j > i + 1 && (/\s/.test(json[j - 1] + json[j]) || /[\uD800-\uDBFF]/.test(json[j - 1]))) j--;
+    out.push(json.slice(i, j)); i = j;
+  }
+  return out;
+}
+const slotKeys = (slot, n) => Array.from({ length: n }, (_, i) => `s_${slot}_${i}`);
+const readSlot = async (slot, n) => (await readKeys(slotKeys(slot, n))).join("");
+async function writeSlot(slot, json) {
+  const chunks = splitChunks(json), keys = slotKeys(slot, chunks.length);
+  for (let i = 0; i < chunks.length; i += 8)
+    await Promise.all(chunks.slice(i, i + 8).map((c, j) => cloud.set(keys[i + j], c)));
+  if (await readSlot(slot, chunks.length) !== json) throw "запись не прошла проверку";
+  return chunks.length;
+}
+const readPtr = async k => { const v = await cloud.get(k); return v ? JSON.parse(v) : null; };
+
+let rev = null;             // версия словаря в облаке, с которой мы работаем
+let savedJson = null;       // что сейчас лежит в облаке
+let bootJson = null;        // словарь на момент запуска — для ежедневной копии
+let baseKeys = new Set();   // слова, которые были в облаке при последней синхронизации
+let salvaged = false;       // словарь собран из повреждённых кусков
+
+async function loadWords() {
+  if (!useCloud) return JSON.parse(localStorage.getItem("dict-words") || "[]");
+  const ptr = await readPtr("cur");
+  if (!ptr) return loadLegacy();
+  let json = await readSlot(ptr.s, ptr.n), list;
+  try { list = JSON.parse(json); }
+  catch (e) {
+    if (!ptr.p) throw e;
+    json = await readSlot(ptr.p.s, ptr.p.n); list = JSON.parse(json);
+  }
+  rev = ptr.r; savedJson = json;
+  baseKeys = new Set(list.map(x => key(x.w)));
+  return list;
+}
+// Прежний формат: куски c0, c1, … и их число в n. Он переписывался поверх себя и мог остаться
+// наполовину записанным, тогда достаём из кусков все целые слова. Сами куски не трогаем.
+async function loadLegacy() {
+  const all = await cloud.keys();
+  if (all.includes("cur")) throw "облако ответило не полностью";
+  const keys = all.filter(k => /^c\d+$/.test(k)).sort((a, b) => a.slice(1) - b.slice(1));
+  if (!keys.length) return [];
+  const chunks = await readKeys(keys), n = parseInt(await cloud.get("n")) || 0;
+  try { return JSON.parse(chunks.slice(0, n).join("")); } catch { salvaged = true; }
+  const found = new Map();
+  for (const c of chunks)
+    for (const m of c.match(/\{"w":"(?:[^"\\]|\\.)*","t":"(?:[^"\\]|\\.)*","d":\d+(?:,"g":\[[^\]]*\])?\}/g) || []) {
+      const x = JSON.parse(m), old = found.get(key(x.w));
+      if (!old || (x.g && !old.g)) found.set(key(x.w), x);
+    }
+  return [...found.values()];
 }
 
 // Флажки (например, «базовый список уже добавлен») — тоже в облаке, чтобы работали на всех устройствах.
@@ -428,33 +489,48 @@ async function applySeed() {
   parseSeed().forEach(([w, t], i) => {
     if (!find(w)) { words.push({ w, t, d: base + i }); added++; }
   });
-  if (added) await persist();
-  await setFlag("seed", SEED_VERSION);
+  // отметку ставим, только если слова действительно сохранились
+  if (!added || await persist() !== false) await setFlag("seed", SEED_VERSION);
   return added;
 }
 
 let loadFailed = false;   // если словарь не загрузился, ничего не сохраняем — иначе затрём облако
 let saveQueue = Promise.resolve();
 function persist() {
-  if (loadFailed) { toast("⚠️ Словарь не загрузился — изменения не сохранены. Перезапустите приложение."); return Promise.resolve(); }
-  const json = JSON.stringify(words);
-  if (!useCloud) { localStorage.setItem("dict-words", json); return Promise.resolve(); }
-  // сохранения идут строго по очереди и пишут только изменившиеся куски
-  saveQueue = saveQueue.then(async () => {
-    const chunks = [];
-    for (let i = 0; i < json.length; i += CHUNK) chunks.push(json.slice(i, i + CHUNK));
-    for (let i = 0; i < chunks.length; i++) if (chunks[i] !== savedChunks[i]) await cloud.set("c" + i, chunks[i]);
-    await cloud.set("n", String(chunks.length));
-    const extra = savedChunks.slice(chunks.length).map((_, i) => "c" + (chunks.length + i));
-    if (extra.length) await cloud.del(extra);
-    savedChunks = chunks;
-    return true;
-  }).catch(e => { toast("⚠️ Не удалось сохранить в облако: " + e); return false; });
+  if (loadFailed) { toast("⚠️ Словарь не загрузился — изменения не сохранены. Перезапустите приложение."); return Promise.resolve(false); }
+  if (!useCloud) { localStorage.setItem("dict-words", JSON.stringify(words)); return Promise.resolve(true); }
+  saveQueue = saveQueue.then(saveCloud)
+    .catch(e => { toast("⚠️ Не удалось сохранить в облако: " + (e.message || e) + ". Прежняя версия цела."); return false; });
   return saveQueue;
+}
+async function saveCloud() {
+  if (JSON.stringify(words) === savedJson) return true;
+  const ptr = await readPtr("cur");
+  if (!ptr && rev) throw "облако ответило не полностью";
+  if (ptr && ptr.r !== rev) {
+    // словарь тем временем изменили на другом устройстве: забираем добавленные там слова
+    const more = JSON.parse(await readSlot(ptr.s, ptr.n)).filter(x => !baseKeys.has(key(x.w)) && !find(x.w));
+    if (more.length) { words.push(...more); renderList(); }
+  }
+  if (bootJson) {
+    const day = new Date().toISOString().slice(0, 10), bak = await readPtr("bak");
+    if (bak?.day !== day) {
+      const n = await writeSlot("d", bootJson);
+      await cloud.set("bak", JSON.stringify({ n, day, c: JSON.parse(bootJson).length }));
+    }
+    bootJson = null;
+  }
+  const json = JSON.stringify(words), keysNow = new Set(words.map(x => key(x.w)));
+  const s = ptr?.s === "a" ? "b" : "a", n = await writeSlot(s, json);
+  const r = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  await cloud.set("cur", JSON.stringify({ s, n, r, p: ptr ? { s: ptr.s, n: ptr.n } : undefined }));
+  rev = r; savedJson = json; baseKeys = keysNow;
+  return true;
 }
 
 /* ================== Данные ================== */
 let words = [];            // [{w, t, d, g}]  слово, перевод, дата добавления, id групп
+let backup = null;         // сведения о ежедневной копии: {n, day, c}
 let groups = [];           // [{id, n}]  группы пользователя
 const MAX_GROUPS = 60;     // чтобы список групп помещался в одно значение CloudStorage
 let sortMode = localStorage.getItem("dict-sort") || "ru";   // ru | en | grp | new
@@ -491,12 +567,31 @@ async function loadGroups() {
   const raw = await getFlag("groups");
   if (raw) { groups = JSON.parse(raw); return; }
   groups = DEFAULT_GROUPS.map(([id, n]) => ({ id, n }));
-  for (const [id, , list] of DEFAULT_GROUPS)
-    for (const w of list.split(", ")) {
-      const x = find(w);
-      if (x && !x.g?.includes(id)) x.g = [...(x.g || []), id];
-    }
+  assignDefaults(words);
   if (await persist() !== false) await saveGroups();
+}
+function assignDefaults(list) {
+  for (const [id, , names] of DEFAULT_GROUPS) {
+    if (!groups.some(g => g.id === id)) continue;
+    const set = new Set(names.split(", ").map(key));
+    for (const x of list) if (set.has(key(x.w)) && !x.g?.includes(id)) x.g = [...(x.g || []), id];
+  }
+}
+// Возвращает недостающие слова базового списка. Имеющиеся слова не меняет.
+function restoreSeed() {
+  const base = Date.now() - 1e6;
+  const add = parseSeed().filter(([w]) => !find(w)).map(([w, t], i) => ({ w, t, d: base + i }));
+  assignDefaults(add); words.push(...add);
+  return add.length;
+}
+// Удаляет слова с возможностью вернуть их кнопкой в уведомлении.
+function deleteWords(gone, msg) {
+  words = words.filter(x => !gone.includes(x));
+  persist(); renderList(); notify("warning");
+  toast(msg, () => {
+    words.push(...gone.filter(x => !find(x.w)));
+    persist(); renderList(); toast("↩️ Возвращено слов: " + gone.length);
+  });
 }
 // Создаёт группу или возвращает уже существующую с таким именем.
 function makeGroup(name) {
@@ -530,7 +625,6 @@ function upsert(w, t, g) {
   persist();
   return !old;
 }
-function remove(w) { words = words.filter(x => key(x.w) !== key(w)); persist(); }
 
 /* ================== Перевод (прямо из браузера, без сервера) ================== */
 const isCyr = s => /[а-яё]/i.test(s);
@@ -579,9 +673,15 @@ function hl(text, q) {
   return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.trim().length)) + "</mark>" + esc(text.slice(i + q.trim().length));
 }
 let toastTimer;
-function toast(msg) {
+function toast(msg, undo) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  t.classList.toggle("act", !!undo);
+  if (undo) {
+    const b = document.createElement("button");
+    b.textContent = "Вернуть"; b.onclick = undo; t.append(b);
+  }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show", "act"), undo ? 10000 : 2200 + msg.length * 25);
 }
 
 const itemHtml = ({ x, a, b }, q) => {
@@ -631,7 +731,22 @@ function renderList() {
 
   const box = $("#list");
   if (!words.length) {
-    box.innerHTML = `<div class="empty"><div class="big">📖</div>Словарь пока пуст.<br>Нажми «Перевести / добавить» внизу.</div>`;
+    if (loadFailed) {
+      box.innerHTML = `<div class="empty"><div class="big">📡</div>Не удалось загрузить словарь из облака Telegram.<br>
+        Слова не удалены, просто сейчас не читаются.<br><br><button class="btn" id="retry">Попробовать ещё раз</button></div>`;
+      $("#retry").onclick = () => location.reload();
+      return;
+    }
+    box.innerHTML = `<div class="empty"><div class="big">📖</div>Словарь пока пуст.<br>Нажми «Перевести / добавить» внизу.<br><br>
+      ${backup ? `<button class="btn" id="from-backup" style="margin-bottom:8px">↩️ Вернуть копию от ${esc(backup.day)} (${backup.c} сл.)</button>` : ""}
+      <button class="btn ghost" id="from-seed">📚 Вернуть базовый список</button></div>`;
+    $("#from-seed").onclick = () => { const n = restoreSeed(); persist(); renderList(); toast(`📚 Возвращено слов: ${n}`); };
+    if (backup) $("#from-backup").onclick = async () => {
+      try {
+        const list = JSON.parse(await readSlot("d", backup.n)).filter(x => !find(x.w));
+        words.push(...list); persist(); renderList(); toast(`↩️ Возвращено слов: ${list.length}`);
+      } catch (e) { toast("⚠️ Не удалось прочитать копию: " + (e.message || e)); }
+    };
     return;
   }
   if (!items.length && !q) {
@@ -727,9 +842,8 @@ $("#sel-all").onclick = () => {
 };
 $("#sel-group").onclick = () => openSheet("assign");
 $("#sel-del").onclick = () => ask(`Удалить выбранные слова (${selected.size})?`, () => {
-  const n = selected.size;
-  words = words.filter(x => !selected.has(key(x.w)));
-  persist(); clearSelection(); renderList(); notify("warning"); toast(`🗑 Удалено слов: ${n}`);
+  const gone = selectedWords();
+  clearSelection(); deleteWords(gone, `🗑 Удалено слов: ${gone.length}`);
 });
 
 /* ----- окно групп ----- */
@@ -810,7 +924,7 @@ $("#list").addEventListener("click", e => {
   const x = words.find(w => key(w.w) === item.dataset.k); if (!x) return;
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (act === "del") {
-    ask(`Удалить «${x.w}»?`, () => { remove(x.w); renderList(); notify("warning"); toast("🗑 Удалено: " + x.w); });
+    ask(`Удалить «${x.w}»?`, () => deleteWords([x], "🗑 Удалено: " + x.w));
   } else if (act === "grp") {
     toggleSelect(item.dataset.k); openSheet("assign", true);
   } else if (act === "edit") {
@@ -972,12 +1086,20 @@ tg?.BackButton?.onClick(goBack);
   $("#list").innerHTML = `<div class="empty"><span class="spin"></span></div>`;
   try {
     words = await loadWords();
+    if (words.length) bootJson = JSON.stringify(words);   // исходник для ежедневной копии
+    if (useCloud) backup = await readPtr("bak");
+    // Словарь опустел или повредился из-за ошибки прежней версии: один раз возвращаем базовые слова.
+    // Если потом очистить словарь самому, он останется пустым.
+    const lost = salvaged || (!words.length && await getFlag("seed") && await getFlag("rescue") !== "1");
     const added = await applySeed();
     await loadGroups();
+    if (lost) restoreSeed();
+    if (await persist() !== false && await getFlag("rescue") !== "1") await setFlag("rescue", "1");
+    if (lost) toast(`↩️ Словарь восстановлен: ${words.length} слов`);
     if (added) toast(`📚 Добавлен базовый список: ${added} слов`);
   } catch (e) {
     loadFailed = true;
-    toast("⚠️ Не удалось загрузить словарь: " + e);
+    toast("⚠️ Не удалось загрузить словарь: " + (e.message || e));
   }
   renderList();
   if (!useCloud) console.info("Словарик: запущен вне Telegram, данные в localStorage");
