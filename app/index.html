@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Словарик</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f1f2f6);
+    --text: var(--tg-theme-text-color, #1c1c1e);
+    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --danger: var(--tg-theme-destructive-text-color, #e53935);
+    --section: var(--tg-theme-section-bg-color, var(--bg));
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg2); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { padding-bottom: 76px; min-height: 100vh; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 12px; }
+  h1 { font-size: 22px; margin: 6px 4px 12px; display: flex; align-items: baseline; gap: 8px; }
+  h1 small { color: var(--hint); font-size: 14px; font-weight: 400; }
+  .card { background: var(--section); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  input, textarea, select {
+    width: 100%; font: inherit; color: var(--text); background: var(--bg2);
+    border: 1.5px solid transparent; border-radius: 12px; padding: 12px 14px; outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--btn); }
+  textarea { resize: none; min-height: 52px; }
+  label { display: block; color: var(--hint); font-size: 13px; margin: 10px 4px 6px; }
+  label:first-child { margin-top: 0; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  button { font: inherit; border: 0; cursor: pointer; border-radius: 12px; padding: 12px 16px; }
+  .btn { background: var(--btn); color: var(--btn-text); font-weight: 600; width: 100%; }
+  .btn:disabled { opacity: .5; }
+  .btn.ghost { background: var(--bg2); color: var(--link); }
+  .btn.danger { background: transparent; color: var(--danger); }
+  .search { position: sticky; top: 0; z-index: 5; background: var(--bg2); padding: 4px 0 10px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { background: var(--bg2); color: var(--text); padding: 6px 12px; border-radius: 99px; font-size: 14px; }
+  .chip.on { background: var(--btn); color: var(--btn-text); }
+  .letter { color: var(--link); font-weight: 700; font-size: 13px; margin: 14px 8px 6px; text-transform: uppercase; }
+  .list { background: var(--section); border-radius: var(--radius); overflow: hidden; }
+  .item { padding: 11px 14px; border-bottom: 1px solid var(--bg2); cursor: pointer; }
+  .item:last-child { border-bottom: 0; }
+  .item b { font-weight: 600; }
+  .item .tr { color: var(--hint); }
+  .item .actions { display: none; gap: 8px; margin-top: 10px; }
+  .item.open .actions { display: flex; }
+  .item .actions button { flex: 1; padding: 9px; font-size: 14px; }
+  mark { background: color-mix(in srgb, var(--btn) 25%, transparent); color: inherit; border-radius: 3px; }
+  .empty { text-align: center; color: var(--hint); padding: 40px 20px; }
+  .empty .big { font-size: 46px; margin-bottom: 8px; }
+  .result { font-size: 20px; font-weight: 600; margin: 4px 0; word-break: break-word; }
+  .muted { color: var(--hint); font-size: 13px; }
+  .note { background: var(--bg2); border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-top: 10px; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; background: var(--section);
+    display: flex; border-top: 1px solid var(--bg2); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+  nav button { flex: 1; background: none; color: var(--hint); padding: 8px 4px 10px; font-size: 12px; border-radius: 0; }
+  nav button span { display: block; font-size: 22px; line-height: 1.2; }
+  nav button.on { color: var(--btn); }
+  .hidden { display: none !important; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%) translateY(20px);
+    background: rgba(0,0,0,.82); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px;
+    opacity: 0; transition: .25s; pointer-events: none; z-index: 20; max-width: 90%; text-align: center; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -12px; margin-right: -12px; padding: 0 12px; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .scroll .chip { flex: 0 0 auto; white-space: nowrap; }
+  #groups .chip { background: var(--section); }
+  #groups .chip.on { background: var(--btn); }
+  .chip i { font-style: normal; opacity: .6; font-size: 12px; margin-left: 3px; }
+  .item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; position: relative; transition: background .15s; }
+  .item .tags { display: none; color: var(--hint); font-size: 13px; margin-top: 6px; }
+  .item.open .tags { display: block; }
+  .selecting .item { padding-left: 46px; }
+  .selecting .item::before { content: ""; position: absolute; left: 14px; top: 13px; width: 20px; height: 20px;
+    border: 2px solid var(--hint); border-radius: 50%; }
+  .item.sel { background: color-mix(in srgb, var(--btn) 14%, var(--section)); }
+  .item.sel::before { content: "✓" !important; background: var(--btn); border-color: var(--btn) !important; color: var(--btn-text);
+    font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
+  #selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--section); display: flex; gap: 8px;
+    align-items: center; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--bg2); }
+  #selbar button { padding: 10px 12px; font-size: 14px; width: auto; white-space: nowrap; }
+  #sel-group { flex: 1; }
+  #sheet { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-box { background: var(--section); width: 100%; max-width: 560px; max-height: 80vh; overflow-y: auto;
+    border-radius: 20px 20px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .sheet-box h2 { font-size: 18px; margin: 0 0 12px; }
+  .grow { display: flex; align-items: center; border-bottom: 1px solid var(--bg2); }
+  .grow button { background: none; color: var(--text); padding: 13px 8px; }
+  .grow .name { flex: 1; text-align: left; overflow-wrap: anywhere; }
+  .grow .state { color: var(--link); font-size: 13px; }
+  .toast { z-index: 40; }
+  .toast.act { pointer-events: auto; width: max-content; }
+  .toast button { background: none; color: #7cc4ff; font-weight: 600; padding: 4px 0 4px 14px; }
+  .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid currentColor;
+    border-right-color: transparent; border-radius: 50%; animation: r .7s linear infinite; vertical-align: -3px; }
+  @keyframes r { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== Экран: словарь ===== -->
+  <section id="screen-dict">
+    <h1>📚 Мой словарь <small id="count"></small></h1>
+    <div class="search">
+      <input id="q" type="search" placeholder="🔍 Поиск по словам и переводам" autocomplete="off">
+      <div class="chips scroll" id="sort">
+        <button class="chip on" data-sort="ru">Рус. А–Я</button>
+        <button class="chip" data-sort="en">Eng A–Z</button>
+        <button class="chip" data-sort="grp">📁 По группам</button>
+        <button class="chip" data-sort="new">🕒 Новые</button>
+        <button class="chip" id="reverse" title="Обратный порядок">⇅ Обратно</button>
+      </div>
+      <div class="chips scroll" id="groups"></div>
+    </div>
+    <p class="muted hidden" id="hold-hint" style="margin:4px 8px">💡 Зажми слово, чтобы выделить его и добавить в группу</p>
+    <div id="list"></div>
+  </section>
+
+  <!-- ===== Экран: перевод / добавление ===== -->
+  <section id="screen-add" class="hidden">
+    <h1 id="add-title">➕ Новое слово</h1>
+    <div class="card">
+      <label for="word">Слово или фраза</label>
+      <input id="word" placeholder="например, apple" autocomplete="off" maxlength="200">
+      <div class="row" style="margin-top:10px">
+        <select id="lang" title="Язык перевода">
+          <option value="auto">Авто (ru ⇄ en)</option>
+          <option value="ru">→ Русский</option>
+          <option value="en">→ English</option>
+          <option value="de">→ Deutsch</option>
+          <option value="fr">→ Français</option>
+          <option value="es">→ Español</option>
+          <option value="it">→ Italiano</option>
+          <option value="tr">→ Türkçe</option>
+          <option value="zh-CN">→ 中文</option>
+          <option value="ja">→ 日本語</option>
+        </select>
+        <button class="btn" id="btn-translate" style="flex:0 0 auto">🌐 Перевести</button>
+      </div>
+
+      <label for="translation">Перевод (можно изменить или ввести свой)</label>
+      <textarea id="translation" rows="2" maxlength="2000" placeholder="перевод появится здесь"></textarea>
+      <div class="chips" id="variants"></div>
+      <div id="exists" class="note hidden"></div>
+      <p class="muted" id="tr-src"></p>
+
+      <label>Группы (необязательно)</label>
+      <div class="chips" id="add-groups" style="margin:0 0 12px"></div>
+
+      <button class="btn" id="btn-save" style="margin-top:6px">💾 Сохранить в словарь</button>
+      <button class="btn danger hidden" id="btn-cancel-edit" style="margin-top:6px">Отменить редактирование</button>
+    </div>
+    <p class="muted" style="padding:0 6px">Перевод: Google Translate, запасной — MyMemory.
+      Слова хранятся в облаке Telegram и доступны с любого устройства.</p>
+  </section>
+
+</div>
+
+<nav>
+  <button id="tab-dict" class="on"><span>📚</span>Словарь</button>
+  <button id="tab-add"><span>🌐</span>Перевести / добавить</button>
+</nav>
+
+<!-- Панель выделения: появляется после долгого нажатия на слово -->
+<div id="selbar" class="hidden">
+  <button class="btn ghost" id="sel-cancel" aria-label="Отменить выделение">✕ <span id="sel-count"></span></button>
+  <button class="btn ghost" id="sel-all">Все</button>
+  <button class="btn" id="sel-group">📁 В группу</button>
+  <button class="btn danger" id="sel-del" aria-label="Удалить выбранные">🗑</button>
+</div>
+
+<!-- Окно групп: добавить слова в группу, создать, переименовать, удалить -->
+<div id="sheet" class="hidden">
+  <div class="sheet-box" role="dialog" aria-labelledby="sheet-title">
+    <h2 id="sheet-title"></h2>
+    <form class="row" id="group-form">
+      <input id="group-name" placeholder="Новая группа, например 🎵 Музыка" maxlength="30" autocomplete="off">
+      <button class="btn" id="group-ok" style="flex:0 0 auto;width:auto">Создать</button>
+    </form>
+    <div id="group-list" style="margin:10px 0"></div>
+    <button class="btn ghost" id="sheet-close">Закрыть</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- Базовый список слов. Добавляется в словарь один раз, при первом запуске.
+     Формат строки: слово - перевод (также понимает « / » и « = »). Пустые строки пропускаются. -->
+<script type="text/plain" id="seed-words">
+Anxious - тревожный
+Ashamed - стыдно
+Cross - злой
+Delighted - воодушевленный, вдохновленный
+Disappointed - разочарованный
+Embarrassed - смущенный
+Envious - завистливый
+Frightened - испуганный
+Relieved - чувствующий облегчение
+Suspicious - подозрительный
+
+Nearly - почти
+Properly - нормально, корректно
+Stay in - остаться дома
+Good looking - симпатичный
+Humiliate - унижать
+Explore - исследовать
+Tiring / выматывающий
+Busy = crowded
+Exhausted - вымотанный, очень уставший
+
+Equation - уравнение
+God almighty - господь всемогущий
+Stern - суровый
+Commence - начинать
+Burst - взрыв, взрываться
+Basement - подвал
+Could hardly - едва ли мог
+Amusing - забавный
+Assignment - назначение
+Kneecaps - коленная чашечка
+Peculiar - своеобразный
+Apron - фартук
+Pitcher - кувшин, графин
+Barely - едва
+Lace up - зашнуровать
+Apparent - очевидный
+Shallow - неглубокий
+Pit - яма
+Crawl - ползти
+Bunch - куча
+Leaping - прыгающий
+Supper - ужин
+Dawn - рассвет
+Shelling - обстрел
+Eased up - ослабевать
+Dreadful sight - ужасное зрелище
+Trench - траншея
+Machine gun - пулемет
+Sticking up - втыкается
+Slope - склон
+Ridge line - линия хребта
+Thick - толстый
+Armed to the teeth - вооруженный до зубов
+Shrubs - кусты, кустарники
+Curled up - свернувшись калачиком
+Torture chamber - камера пыток
+Complicated - сложный
+Gist - суть
+Ward - палата, отделение
+Wander - бродить, блуждать, скитаться
+Wandered over there - забрел туда
+Deep down - в глубине души
+Crucial - ключевой
+Measure - мера, показатель
+Rubbish - чушь, мусор
+Starve - голодать
+Caption - заголовок, надпись
+You never cease to amaze me - ты никогда не перестанешь меня удивлять
+Street vendor - уличный торговец
+From then on - с этого момента
+Lapel - лацкан
+Chairman - председатель
+Swimming trunks - плавки
+Bumped - столкнуться
+Bank - берег
+Odd expression - странное выражение
+Lit up - зажигать, загораться (глаза)
+Nod - кивать
+To plug - подключать
+Spangle - блестки
+Switchboard - электрощиток, коммутатор
+Offence - преступление
+Freak - наркоман
+Stoned - обкуренный
+Split up - расставаться с кем-то
+Shoplifting - кража в магазине
+Pull herself together - взять себя в руки
+Dust mop - швабра
+To fix some breakfast - приготовить завтрак
+Overall - всё
+Accuse - обвинять
+Sin - грех
+Indeed - действительно
+Pull up - подъезжать, подтягиваться
+Lice - вошь
+To be bald - быть лысым
+Reckon - рассчитывать
+Crawled up - подползать
+Dope - наркотик
+Temptation - искушение
+Stuck it on a stick - насадил на палку
+To poke - просовывать, совать
+Wrap - заворачивать
+Mob - толпа
+Lame - хромой
+Tapped - постучал
+Handcuffed - в наручниках
+Outer space - открытый космос
+Ape - обезьяна
+Rape - насилие, насиловать
+Remarkable - замечательный
+Strap - пристегивать
+Rumble - грохотать
+Squashed - раздавленный
+Unbuckle - отстегивать (ремень)
+Scenery - декорация
+Were tossed - были брошены
+Corks - пробки
+Minor - незначительный
+Starboard - правый борт
+Head - направляться
+Punch - удар
+To loom - нависать, виднеться
+Scorch - обжигать
+Hiss - шипеть
+Pin - булавка, прикалывать
+Ceiling - потолок
+Lever - рычаг
+Swing back - откинуть назад
+Forth - вперед, далее
+Beneath - под
+Cult - секта, поклонение
+Shield - щит
+Spear - копье
+I am at the end of my rope - я больше не могу
+Ruler - линейка
+Stumble - спотыкаться, ковылять
+Ant - муравей
+Snatch - хватать
+Dizzy - чувствующий головокружение, ошеломленный
+Bow - поклон
+Fancy knot - изысканный узел
+Fine state of affairs - прекрасное положение дел
+Miserable - несчастный, жалкий
+Pretty miserable - довольно жалкий
+Faint - обморок
+Webbed - перепончатый
+To chase - преследовать
+Keep it up - так держать
+Scratch - царапать
+Vine - лиана
+Tuxedo - смокинг
+Startle - испугать
+Last straw - последняя капля
+</script>
+
+<script>
+/* ================== Настройки ================== */
+// Список тех, кому открыт доступ, — в tgcloud/lib/access.js: его проверяет сервер Telegram.
+// Поменяйте номер, если обновили базовый список и хотите, чтобы новые слова добавились.
+// Уже существующие слова не трогаются, удалённые из словаря вернутся только при смене версии.
+const SEED_VERSION = "1";
+// Группы, которые создаются один раз при первом запуске, и слова базового списка в них.
+// Дальше всё меняется прямо в приложении.
+const DEFAULT_GROUPS = [
+  ["med", "🩺 Медицина", "Ward, Kneecaps, Faint, Dizzy, Lame, Lice, Exhausted, Starve"],
+  ["chr", "🧑 Характер", "Suspicious, Stern, Peculiar, Amusing, Cross, Envious, Anxious, Remarkable"],
+  ["emo", "😊 Эмоции", "Anxious, Ashamed, Cross, Delighted, Disappointed, Embarrassed, Envious, Frightened, Relieved, Miserable, Pretty miserable, Startle, Exhausted, I am at the end of my rope"],
+  ["nat", "🌿 Природа", "Pit, Dawn, Slope, Ridge line, Shrubs, Bank, Ape, Ant, Vine, Webbed, Outer space, Shallow"],
+  ["home", "🏠 Дом и еда", "Basement, Apron, Pitcher, Supper, Dust mop, To fix some breakfast, Switchboard, Ceiling, Corks, Stay in, Rubbish"],
+  ["wear", "👔 Одежда", "Lapel, Swimming trunks, Tuxedo, Lace up, Spangle, Strap, Unbuckle, Pin, Apron, Fancy knot"],
+  ["move", "🏃 Движения", "Crawl, Crawled up, Leaping, Wander, Wandered over there, Bumped, Stumble, Snatch, Nod, Bow, Punch, To poke, To chase, Pull up, Tapped, Swing back, Scratch, Curled up, Head"],
+  ["war", "⚔️ Война", "Shelling, Trench, Machine gun, Armed to the teeth, Shield, Spear, Torture chamber, Burst"],
+  ["crime", "🚔 Преступления", "Offence, Shoplifting, Accuse, Handcuffed, Rape, Dope, Stoned, Freak, Mob"],
+  ["phr", "💬 Фразы", "God almighty, You never cease to amaze me, From then on, Pull herself together, I am at the end of my rope, Fine state of affairs, Keep it up, Last straw, Deep down, Armed to the teeth, Could hardly, Dreadful sight, Odd expression, Stuck it on a stick"],
+];
+
+/* ================== Telegram ================== */
+const tg = window.Telegram?.WebApp;
+const inTelegram = !!(tg && tg.initData);
+if (tg) { tg.ready(); tg.expand(); }
+const haptic = (t = "light") => { try { tg?.HapticFeedback?.impactOccurred(t); } catch {} };
+const notify = (t = "success") => { try { tg?.HapticFeedback?.notificationOccurred(t); } catch {} };
+
+/* ================== Хранилище ==================
+   В Telegram — база данных Telegram Serverless: функции load и sync из папки tgcloud/endpoints.
+   Каждое слово — отдельная запись, отправляются только изменения.
+   В обычном браузере на localhost (для проверки) — localStorage.
+   Если связь пропала, несохранённые изменения отправляются повторно, пока приложение открыто. */
+const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
+const localApi = {
+  load: () => JSON.parse(localStorage.getItem("dict-local") || '{"ready":false,"words":[],"trash":[]}'),
+  sync({ up = [], del = [], meta }) {
+    const s = localApi.load(), m = new Map(s.words.map(x => [key(x.w), x]));
+    for (const x of up) m.set(key(x.w), x);
+    if (del.length) s.trash = del.map(w => m.get(key(w))).filter(Boolean);
+    for (const w of del) m.delete(key(w));
+    s.words = [...m.values()];
+    if (meta) Object.assign(s, meta, { ready: true });
+    localStorage.setItem("dict-local", JSON.stringify(s));
+  },
+};
+const call = (name, input = {}) => new Promise((ok, no) => {
+  if (!inTelegram) return ok(localApi[name](input));
+  const timer = setTimeout(() => no(new Error("сервер не отвечает")), 20000);
+  tg.Serverless.call(name, input, (e, r) => { clearTimeout(timer); e ? no(e) : ok(r); });
+});
+
+const BATCH = 200;
+let saved = new Map();      // что уже лежит в базе: ключ слова → его запись
+let savedMeta = null;       // группы и версия базового списка в базе
+let seedDone = null;        // версия базового списка, которая уже добавлена
+let loadFailed = false;     // если словарь не загрузился, ничего не сохраняем
+let saveQueue = Promise.resolve();
+let retryTimer = null;
+const pack = x => ({ w: x.w, t: x.t, d: x.d, g: x.g || [] });
+const metaNow = () => ({ groups, seed: seedDone || "" });
+
+function adopt(r) {
+  words = r.words; groups = r.groups; seedDone = r.seed;
+  saved = new Map(words.map(x => [key(x.w), JSON.stringify(pack(x))]));
+  savedMeta = JSON.stringify(metaNow());
+}
+function persist() {
+  if (loadFailed) { toast("⚠️ Словарь не загрузился — изменения не сохранены. Перезапустите приложение."); return Promise.resolve(false); }
+  clearTimeout(retryTimer);
+  // пока не сохранено, Telegram переспросит перед закрытием
+  try { tg?.enableClosingConfirmation?.(); } catch {}
+  saveQueue = saveQueue.then(saveChanges).then(() => {
+    try { tg?.disableClosingConfirmation?.(); } catch {}
+    return true;
+  }).catch(e => {
+    toast("⚠️ Пока не сохранено: " + (e.message || e) + ". Не закрывайте словарик, попробую ещё раз.");
+    clearTimeout(retryTimer); retryTimer = setTimeout(persist, 8000);
+    return false;
+  });
+  return saveQueue;
+}
+async function saveChanges() {
+  for (;;) {
+    const now = new Map(words.map(x => [key(x.w), pack(x)]));
+    const changed = [...now].filter(([k, x]) => saved.get(k) !== JSON.stringify(x));
+    const gone = [...saved.keys()].filter(k => !now.has(k));
+    const meta = JSON.stringify(metaNow());
+    if (!changed.length && !gone.length && meta === savedMeta) return;
+    // сначала добавленное, потом удалённое: при обрыве останется лишнее слово, но не пропадёт нужное
+    const up = changed.slice(0, BATCH), del = up.length ? [] : gone.slice(0, BATCH);
+    const sent = up.map(([k, x]) => [k, JSON.stringify(x)]);
+    await call("sync", { up: up.map(p => p[1]), del, ...(meta !== savedMeta ? { meta: JSON.parse(meta) } : {}) });
+    for (const [k, j] of sent) saved.set(k, j);
+    for (const k of del) saved.delete(k);
+    savedMeta = meta;
+  }
+}
+
+/* ----- прежнее хранилище (Telegram CloudStorage): только чтение, для однократного переноса ----- */
+const op = run => new Promise((ok, no) => {
+  const timer = setTimeout(() => no("облако не отвечает"), 15000);
+  const done = (e, v) => { clearTimeout(timer); e ? no(e) : ok(v); };
+  try { run(done); } catch (e) { done(e.message || "ошибка"); }
+});
+const cloud = {
+  get: k => op(f => tg.CloudStorage.getItem(k, f)),
+  getMany: ks => op(f => tg.CloudStorage.getItems(ks, f)),
+  keys: () => op(f => tg.CloudStorage.getKeys(f)),
+};
+async function readKeys(keys) {
+  const got = {};
+  for (let i = 0; i < keys.length; i += 100) Object.assign(got, await cloud.getMany(keys.slice(i, i + 100)));
+  return keys.map(k => got[k] || "");
+}
+const readSlot = async (slot, n) => (await readKeys(Array.from({ length: n }, (_, i) => `s_${slot}_${i}`))).join("");
+// Возвращает {words, groups, seed, lost}. Ничего в старом хранилище не меняет.
+async function readOld() {
+  if (!inTelegram) return { words: [], groups: null, seed: null, lost: false };
+  if (!tg.isVersionAtLeast("6.9")) throw "обновите приложение Telegram";
+  const all = await cloud.keys();
+  const val = async k => {
+    if (!all.includes(k)) return null;
+    const v = await cloud.get(k);
+    if (!v) throw "облако ответило не полностью";
+    return v;
+  };
+  let list = [], salvaged = false;
+  const cur = await val("cur");
+  if (cur) {
+    const p = JSON.parse(cur);
+    try { list = JSON.parse(await readSlot(p.s, p.n)); }
+    catch (e) { if (!p.p) throw e; list = JSON.parse(await readSlot(p.p.s, p.p.n)); }
+  } else {
+    // самый первый формат: куски c0, c1, … Если он повреждён, достаём все целые слова
+    const keys = all.filter(k => /^c\d+$/.test(k)).sort((a, b) => a.slice(1) - b.slice(1));
+    if (keys.length) {
+      const chunks = await readKeys(keys), n = parseInt(await val("n")) || 0;
+      if (chunks.some(c => !c)) throw "облако ответило не полностью";
+      try { list = JSON.parse(chunks.slice(0, n).join("")); }
+      catch {
+        salvaged = true;
+        const found = new Map();
+        for (const c of chunks)
+          for (const m of c.match(/\{"w":"(?:[^"\\]|\\.)*","t":"(?:[^"\\]|\\.)*","d":\d+(?:,"g":\[[^\]]*\])?\}/g) || []) {
+            const x = JSON.parse(m), old = found.get(key(x.w));
+            if (!old || (x.g && !old.g)) found.set(key(x.w), x);
+          }
+        list = [...found.values()];
+      }
+    }
+  }
+  const seed = await val("f_seed"), g = await val("f_groups"), rescue = await val("f_rescue");
+  return { words: list, groups: g && JSON.parse(g), seed, lost: salvaged || (!list.length && !!seed && rescue !== "1") };
+}
+// Первый запуск на новом месте: переносим прежний словарь, сверяем и только потом отмечаем готовым.
+async function moveIn() {
+  const old = await readOld();
+  words = old.words.filter(x => x.w?.trim() && x.t?.trim());
+  const moved = words.length;
+  if (old.groups) groups = old.groups;
+  if (old.seed !== SEED_VERSION) addSeed();
+  if (!old.groups) { groups = DEFAULT_GROUPS.map(([id, n]) => ({ id, n })); assignDefaults(words); }
+  if (old.lost) restoreSeed();
+  seedDone = SEED_VERSION;
+  const all = [...new Map(words.map(x => [key(x.w), pack(x)])).values()];
+  for (let i = 0; i < all.length; i += BATCH) await call("sync", { init: true, up: all.slice(i, i + BATCH) });
+  let r = await call("load");
+  if (!r.ready) {
+    const have = new Set(r.words.map(x => key(x.w)));
+    if (!all.every(x => have.has(key(x.w)))) throw "перенос не прошёл проверку";
+    await call("sync", { init: true, meta: metaNow() });
+    r = await call("load");
+    if (!r.ready) throw "перенос не завершён";
+  }
+  adopt(r);
+  toast(moved ? `✅ Словарь перенесён: ${words.length} слов` : `📚 Добавлен базовый список: ${words.length} слов`);
+}
+
+function parseSeed() {
+  return document.getElementById("seed-words").textContent.split("\n")
+    .map(l => l.trim()).filter(Boolean)
+    .map(l => l.split(/\s+[-—–\/=]\s+|\s*\/\s*|\s*=\s*/))
+    .filter(p => p.length >= 2 && p[0] && p[1])
+    .map(p => [p[0].trim(), p.slice(1).join(" - ").trim()]);
+}
+function addSeed() {
+  const base = Date.now() - 1e6;
+  let added = 0;
+  parseSeed().forEach(([w, t], i) => {
+    if (!find(w)) { words.push({ w, t, d: base + i }); added++; }
+  });
+  return added;
+}
+
+/* ================== Данные ================== */
+let words = [];            // [{w, t, d, g}]  слово, перевод, дата добавления, id групп
+let groups = [];           // [{id, n}]  группы пользователя
+const MAX_GROUPS = 60;     // сервер принимает до 100
+let sortMode = localStorage.getItem("dict-sort") || "ru";   // ru | en | grp | new
+let alpha = localStorage.getItem("dict-alpha") || "ru";     // алфавит внутри групп
+let groupFilter = null;    // null — все слова, "none" — без группы, иначе id группы
+let reversed = localStorage.getItem("dict-rev") === "1";
+let editingKey = null;     // слово, которое сейчас редактируем
+const key = s => s.trim().toLowerCase();   // так же считает сервер, см. rowId в sync.js
+const norm = s => key(s).replace(/ё/g, "е");
+// ru: кириллица идёт первой; en: латиница первой
+const colls = {
+  ru: new Intl.Collator("ru", { sensitivity: "base", numeric: true }),
+  en: new Intl.Collator("en", { sensitivity: "base", numeric: true }),
+};
+// Какая сторона пары главная при сортировке: в режиме «A–Z» — английская, в «А–Я» — русская.
+// Например, «собака — dog» в режиме A–Z показывается как «dog — собака» и стоит на букве D.
+function sides(x, mode) {
+  const wc = isCyr(x.w), tc = isCyr(x.t);
+  if (mode === "en" && wc && !tc) return [x.t, x.w];
+  if (mode === "ru" && !wc && tc) return [x.t, x.w];
+  return [x.w, x.t];
+}
+const find = w => words.find(x => key(x.w) === key(w));
+
+/* ----- группы ----- */
+const groupsOf = x => groups.filter(g => x.g?.includes(g.id));
+const inFilter = (x, f) => !f || (f === "none" ? !groupsOf(x).length : !!x.g?.includes(f));
+const saveGroups = () => persist();   // группы уходят вместе со словами
+function assignDefaults(list) {
+  for (const [id, , names] of DEFAULT_GROUPS) {
+    if (!groups.some(g => g.id === id)) continue;
+    const set = new Set(names.split(", ").map(key));
+    for (const x of list) if (set.has(key(x.w)) && !x.g?.includes(id)) x.g = [...(x.g || []), id];
+  }
+}
+// Возвращает недостающие слова базового списка. Имеющиеся слова не меняет.
+function restoreSeed() {
+  const base = Date.now() - 1e6;
+  const add = parseSeed().filter(([w]) => !find(w)).map(([w, t], i) => ({ w, t, d: base + i }));
+  assignDefaults(add); words.push(...add);
+  return add.length;
+}
+// Удаляет слова с возможностью вернуть их кнопкой в уведомлении.
+function deleteWords(gone, msg) {
+  words = words.filter(x => !gone.includes(x));
+  persist(); renderList(); notify("warning");
+  toast(msg, () => {
+    words.push(...gone.filter(x => !find(x.w)));
+    persist(); renderList(); toast("↩️ Возвращено слов: " + gone.length);
+  });
+}
+// Создаёт группу или возвращает уже существующую с таким именем.
+function makeGroup(name) {
+  name = name.trim();
+  const same = groups.find(g => key(g.n) === key(name));
+  if (same) return same;
+  if (groups.length >= MAX_GROUPS) { toast(`Можно создать до ${MAX_GROUPS} групп`); return null; }
+  const g = { id: "u" + Date.now().toString(36), n: name };
+  groups.push(g); saveGroups();
+  return g;
+}
+function setInGroup(list, id, on) {
+  for (const x of list) {
+    const rest = (x.g || []).filter(i => i !== id);
+    x.g = on ? [...rest, id] : rest;
+  }
+  persist();
+}
+
+function upsert(w, t, g) {
+  w = w.trim(); t = t.trim();
+  const old = editingKey ? find(editingKey) : find(w);
+  if (old) {
+    old.w = w; old.t = t;
+    // при редактировании группы заменяются, при повторном добавлении слова — дополняются
+    old.g = editingKey ? g : [...new Set([...(old.g || []), ...g])];
+  } else words.push({ w, t, d: Date.now(), g });
+  // если при редактировании слово переименовали в уже существующее — убираем дубль
+  const dupes = words.filter(x => key(x.w) === key(w));
+  if (dupes.length > 1) words = words.filter(x => x === dupes[0] || key(x.w) !== key(w));
+  persist();
+  return !old;
+}
+
+/* ================== Перевод (прямо из браузера, без сервера) ================== */
+const isCyr = s => /[а-яё]/i.test(s);
+function targetLang(text) {
+  const v = $("#lang").value;
+  return v === "auto" ? (isCyr(text) ? "en" : "ru") : v;
+}
+async function viaGoogle(text, tl) {
+  const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&dt=bd&tl="
+    + encodeURIComponent(tl) + "&q=" + encodeURIComponent(text);
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("google " + r.status);
+  const j = await r.json();
+  const main = (j[0] || []).map(p => p[0]).join("").trim();
+  if (!main) throw new Error("пусто");
+  const alts = [...new Set((j[1] || []).flatMap(b => b[1] || []))]
+    .filter(a => key(a) !== key(main)).slice(0, 8);
+  return { main, alts, src: "Google Translate" };
+}
+async function viaMyMemory(text, tl) {
+  const sl = isCyr(text) ? "ru" : (tl === "en" ? "ru" : "en");
+  const url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text)
+    + "&langpair=" + sl + "|" + tl.split("-")[0];
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("mymemory " + r.status);
+  const j = await r.json();
+  const main = (j.responseData?.translatedText || "").trim();
+  if (!main || j.responseStatus !== 200) throw new Error(j.responseDetails || "пусто");
+  const alts = (j.matches || []).map(m => (m.translation || "").trim())
+    .filter(t => t && key(t) !== key(main) && key(t) !== key(text));
+  return { main, alts: [...new Set(alts)].slice(0, 6), src: "MyMemory" };
+}
+async function translate(text) {
+  const tl = targetLang(text);
+  try { return await viaGoogle(text, tl); }
+  catch { return await viaMyMemory(text, tl); }
+}
+
+/* ================== Интерфейс ================== */
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function hl(text, q) {
+  if (!q) return esc(text);
+  const i = norm(text).indexOf(norm(q));
+  if (i < 0) return esc(text);
+  return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.trim().length)) + "</mark>" + esc(text.slice(i + q.trim().length));
+}
+let toastTimer;
+function toast(msg, undo) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  t.classList.toggle("act", !!undo);
+  if (undo) {
+    const b = document.createElement("button");
+    b.textContent = "Вернуть"; b.onclick = undo; t.append(b);
+  }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show", "act"), undo ? 10000 : 2200 + msg.length * 25);
+}
+
+const itemHtml = ({ x, a, b }, q) => {
+  const tags = groupsOf(x).map(g => esc(g.n)).join(" · ");
+  return `<div class="item${selected.has(key(x.w)) ? " sel" : ""}" data-k="${esc(key(x.w))}">
+      <b>${hl(a, q)}</b> <span class="tr">— ${hl(b, q)}</span>
+      <div class="tags">${tags || "Без группы"}</div>
+      <div class="actions">
+        <button class="btn ghost" data-act="edit" aria-label="Изменить">✏️</button>
+        <button class="btn ghost" data-act="grp">📁 Группа</button>
+        <button class="btn ghost" data-act="speak" aria-label="Озвучить">🔊</button>
+        <button class="btn danger" data-act="del" aria-label="Удалить">🗑</button>
+      </div></div>`;
+};
+
+function renderGroupChips() {
+  if (groupFilter && groupFilter !== "none" && !groups.some(g => g.id === groupFilter)) groupFilter = null;
+  const chip = (f, name, n) => `<button class="chip${groupFilter === f ? " on" : ""}" data-f="${f || ""}">${esc(name)}${n === null ? "" : `<i>${n}</i>`}</button>`;
+  const count = f => words.filter(x => inFilter(x, f)).length;
+  const box = $("#groups"), left = box.scrollLeft;
+  box.innerHTML = chip(null, "Все", null)
+    + groups.map(g => chip(g.id, g.n, count(g.id))).join("")
+    + chip("none", "Без группы", count("none"))
+    + `<button class="chip" id="groups-edit">＋ Группа</button>`;
+  box.scrollLeft = left;
+}
+$("#groups").addEventListener("click", e => {
+  if (e.target.closest("#groups-edit")) return openSheet("manage");
+  const c = e.target.closest("[data-f]"); if (!c) return;
+  groupFilter = c.dataset.f || null;
+  haptic(); renderList();
+});
+
+function renderList() {
+  renderGroupChips();
+  $("#hold-hint").classList.toggle("hidden", !words.length || localStorage.getItem("dict-held") === "1");
+  const q = $("#q").value.trim();
+  const mode = sortMode === "grp" ? alpha : sortMode;
+  $("#count").textContent = words.length ? words.length + " сл." : "";
+  let items = words
+    .filter(x => inFilter(x, groupFilter))
+    .filter(x => !q || norm(x.w).includes(norm(q)) || norm(x.t).includes(norm(q)))
+    .map(x => { const [a, b] = sides(x, mode); return { x, a, b }; });
+  if (sortMode === "new") items.sort((p, r) => r.x.d - p.x.d);
+  else items.sort((p, r) => colls[mode].compare(norm(p.a), norm(r.a)));
+  if (reversed) items.reverse();
+
+  const box = $("#list");
+  if (!words.length) {
+    if (loadFailed) {
+      box.innerHTML = `<div class="empty"><div class="big">📡</div>Не удалось загрузить словарь.<br>
+        Слова не удалены, просто сейчас не читаются.<br><br><button class="btn" id="retry">Попробовать ещё раз</button></div>`;
+      $("#retry").onclick = () => location.reload();
+      return;
+    }
+    box.innerHTML = `<div class="empty"><div class="big">📖</div>Словарь пока пуст.<br>Нажми «Перевести / добавить» внизу.<br><br>
+      <button class="btn" id="from-trash" style="margin-bottom:8px">↩️ Вернуть удалённые слова</button>
+      <button class="btn ghost" id="from-seed">📚 Вернуть базовый список</button></div>`;
+    $("#from-seed").onclick = () => { const n = restoreSeed(); persist(); renderList(); toast(`📚 Возвращено слов: ${n}`); };
+    $("#from-trash").onclick = async () => {
+      try {
+        await saveQueue;
+        const list = (await call("load")).trash.filter(x => !find(x.w));
+        if (!list.length) return toast("Удалённых слов нет");
+        words.push(...list); persist(); renderList(); toast(`↩️ Возвращено слов: ${list.length}`);
+      } catch (e) { toast("⚠️ Не получилось: " + (e.message || e)); }
+    };
+    return;
+  }
+  if (!items.length && !q) {
+    box.innerHTML = `<div class="empty"><div class="big">📁</div>Здесь пока нет слов.<br>Зажми слово в списке «Все» и добавь его в группу.</div>`;
+    return;
+  }
+  if (!items.length) {
+    box.innerHTML = `<div class="empty"><div class="big">🤷</div>По запросу «${esc(q)}» ${groupFilter ? "в этой группе " : ""}ничего нет.<br><br>
+      <button class="btn ghost" id="add-from-search">🌐 Перевести «${esc(q)}»</button></div>`;
+    $("#add-from-search").onclick = () => { openAdd(q); doTranslate(); };
+    return;
+  }
+
+  if (sortMode === "grp") {
+    // слово из нескольких групп показываем в каждой из них
+    const parts = groupFilter ? [groups.find(g => g.id === groupFilter)].filter(Boolean) : groups;
+    const section = (name, list) => list.length
+      ? `<div class="letter">${esc(name)} · ${list.length}</div><div class="list">${list.map(i => itemHtml(i, q)).join("")}</div>` : "";
+    box.innerHTML = parts.map(g => section(g.n, items.filter(i => i.x.g?.includes(g.id)))).join("")
+      + section("Без группы", items.filter(i => !groupsOf(i.x).length));
+    return;
+  }
+
+  let html = "", letter = null, open = false;
+  for (const it of items) {
+    const L = sortMode === "new" ? null : norm(it.a).charAt(0).toUpperCase();
+    if (sortMode !== "new" && L !== letter) {
+      if (open) html += "</div>";
+      html += `<div class="letter">${esc(L)}</div><div class="list">`; letter = L; open = true;
+    } else if (!open) { html += `<div class="list">`; open = true; }
+    html += itemHtml(it, q);
+  }
+  if (open) html += "</div>";
+  box.innerHTML = html;
+}
+
+function ask(msg, go) {
+  if (tg?.showConfirm && inTelegram) tg.showConfirm(msg, ok => ok && go());
+  else if (confirm(msg)) go();
+}
+
+/* ----- выделение долгим нажатием ----- */
+const selected = new Set();   // ключи выбранных слов
+let selecting = false;
+const selectedWords = () => words.filter(x => selected.has(key(x.w)));
+function syncSelection() {
+  document.body.classList.toggle("selecting", selecting);
+  $("#selbar").classList.toggle("hidden", !selecting);
+  $("nav").classList.toggle("hidden", selecting);
+  $("#sel-count").textContent = selected.size;
+  document.querySelectorAll(".item").forEach(el => {
+    el.classList.toggle("sel", selected.has(el.dataset.k));
+    if (selecting) el.classList.remove("open");
+  });
+  syncBack();
+}
+function toggleSelect(k) {
+  selected.has(k) ? selected.delete(k) : selected.add(k);
+  selecting = selected.size > 0;
+  syncSelection();
+}
+function clearSelection() { selected.clear(); selecting = false; syncSelection(); }
+
+let pressTimer = null, pressFired = false, pressAt = null;
+const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; };
+function firePress(item) {
+  cancelPress(); pressFired = true;
+  localStorage.setItem("dict-held", "1"); $("#hold-hint").classList.add("hidden");
+  haptic("medium"); toggleSelect(item.dataset.k);
+}
+$("#list").addEventListener("pointerdown", e => {
+  cancelPress(); pressFired = false;
+  const item = e.target.closest(".item");
+  if (!item || selecting || e.button || e.target.closest("[data-act]")) return;
+  pressAt = [e.clientX, e.clientY];
+  pressTimer = setTimeout(() => firePress(item), 450);
+});
+$("#list").addEventListener("pointermove", e => {
+  if (pressTimer && Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) > 10) cancelPress();
+});
+["pointerup", "pointercancel", "pointerleave"].forEach(t => $("#list").addEventListener(t, cancelPress));
+window.addEventListener("scroll", cancelPress, { passive: true });
+$("#list").addEventListener("contextmenu", e => {   // системное меню Android и правая кнопка мыши
+  const item = e.target.closest(".item"); if (!item) return;
+  e.preventDefault();
+  if (!pressFired && !selecting) firePress(item);
+});
+
+$("#sel-cancel").onclick = clearSelection;
+$("#sel-all").onclick = () => {
+  document.querySelectorAll(".item").forEach(el => selected.add(el.dataset.k));
+  haptic(); syncSelection();
+};
+$("#sel-group").onclick = () => openSheet("assign");
+$("#sel-del").onclick = () => ask(`Удалить выбранные слова (${selected.size})?`, () => {
+  const gone = selectedWords();
+  clearSelection(); deleteWords(gone, `🗑 Удалено слов: ${gone.length}`);
+});
+
+/* ----- окно групп ----- */
+let sheetMode = null;      // null | assign (выбранные слова → группа) | manage (список групп)
+let sheetSolo = false;     // окно открыто кнопкой у одного слова: при закрытии снять выделение
+let renamingId = null;
+function openSheet(mode, solo = false) {
+  sheetMode = mode; sheetSolo = solo; renamingId = null;
+  $("#group-name").value = "";
+  renderSheet(); $("#sheet").classList.remove("hidden"); haptic(); syncBack();
+}
+function closeSheet() {
+  sheetMode = null; $("#sheet").classList.add("hidden");
+  if (sheetSolo) clearSelection();
+  sheetSolo = false; syncBack();
+}
+function renderSheet() {
+  const sel = selectedWords();
+  $("#sheet-title").textContent = sheetMode === "manage" ? "Мои группы"
+    : sel.length === 1 ? `«${sel[0].w}» — в группу` : `Слов: ${sel.length} — в группу`;
+  $("#group-ok").textContent = renamingId ? "Сохранить" : "Создать";
+  $("#group-list").innerHTML = groups.map(g => {
+    if (sheetMode === "manage") return `<div class="grow" data-g="${g.id}"><button class="name" data-do="show">${esc(g.n)}</button>
+      <button data-do="rename" aria-label="Переименовать">✏️</button><button data-do="del" aria-label="Удалить группу">🗑</button></div>`;
+    const n = sel.filter(x => x.g?.includes(g.id)).length;
+    const state = n === sel.length ? "✓ убрать" : n ? `уже ${n} из ${sel.length}` : "";
+    return `<div class="grow" data-g="${g.id}"><button class="name" data-do="assign">${esc(g.n)}</button><span class="state">${state}</span></div>`;
+  }).join("");
+}
+function assignTo(g) {
+  const sel = selectedWords(), on = !sel.every(x => x.g?.includes(g.id));
+  setInGroup(sel, g.id, on);
+  closeSheet(); clearSelection(); renderList(); notify();
+  toast(on ? `✅ В группе «${g.n}»: +${sel.length}` : `Убрано из «${g.n}»: ${sel.length}`);
+}
+$("#group-list").addEventListener("click", e => {
+  const act = e.target.closest(".grow") && (e.target.closest("[data-do]")?.dataset.do || (sheetMode === "assign" && "assign"));
+  if (!act) return;
+  const g = groups.find(g => g.id === e.target.closest(".grow").dataset.g);
+  if (act === "assign") assignTo(g);
+  if (act === "show") { groupFilter = g.id; closeSheet(); renderList(); }
+  if (act === "rename") { renamingId = g.id; renderSheet(); $("#group-name").value = g.n; $("#group-name").focus(); }
+  if (act === "del") ask(`Удалить группу «${g.n}»? Сами слова останутся.`, () => {
+    groups = groups.filter(x => x !== g); saveGroups();
+    setInGroup(words.filter(x => x.g?.includes(g.id)), g.id, false);
+    if (renamingId === g.id) { renamingId = null; $("#group-name").value = ""; }
+    renderSheet(); renderList();
+  });
+});
+$("#group-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("#group-name").value.trim();
+  if (!name) { toast("Введи название группы"); return $("#group-name").focus(); }
+  const same = groups.find(g => key(g.n) === key(name));
+  if (same && same.id !== renamingId && sheetMode === "manage") return toast("Такая группа уже есть");
+  if (renamingId) {
+    groups.find(g => g.id === renamingId).n = name; renamingId = null; saveGroups();
+  } else {
+    const g = makeGroup(name); if (!g) return;
+    if (sheetMode === "assign") {
+      // «Создать» только добавляет, даже если такая группа уже была
+      const sel = selectedWords();
+      setInGroup(sel, g.id, true);
+      closeSheet(); clearSelection(); renderList(); notify();
+      return toast(`✅ В группе «${g.n}»: +${sel.length}`);
+    }
+    toast(`✅ Группа «${g.n}» создана`);
+  }
+  $("#group-name").value = ""; renderSheet(); renderList();
+});
+$("#sheet-close").onclick = closeSheet;
+$("#sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
+
+$("#list").addEventListener("click", e => {
+  const item = e.target.closest(".item"); if (!item) return;
+  if (pressFired) { pressFired = false; return; }   // это отпускание после долгого нажатия
+  if (selecting) { haptic(); return toggleSelect(item.dataset.k); }
+  const x = words.find(w => key(w.w) === item.dataset.k); if (!x) return;
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (act === "del") {
+    ask(`Удалить «${x.w}»?`, () => deleteWords([x], "🗑 Удалено: " + x.w));
+  } else if (act === "grp") {
+    toggleSelect(item.dataset.k); openSheet("assign", true);
+  } else if (act === "edit") {
+    openAdd(x.w, x.t, true);
+  } else if (act === "speak") {
+    speak(x.w);
+  } else {
+    document.querySelectorAll(".item.open").forEach(el => el !== item && el.classList.remove("open"));
+    item.classList.toggle("open"); haptic();
+  }
+});
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return toast("Озвучка недоступна");
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = isCyr(text) ? "ru-RU" : "en-US";
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+
+function syncSortChips() {
+  document.querySelectorAll("#sort [data-sort]").forEach(c => c.classList.toggle("on", c.dataset.sort === sortMode));
+  $("#reverse").classList.toggle("on", reversed);
+}
+$("#sort").addEventListener("click", e => {
+  if (e.target.closest("#reverse")) reversed = !reversed;
+  else {
+    const b = e.target.closest("[data-sort]"); if (!b) return;
+    sortMode = b.dataset.sort;
+    if (colls[sortMode]) { alpha = sortMode; localStorage.setItem("dict-alpha", alpha); }
+  }
+  localStorage.setItem("dict-sort", sortMode);
+  localStorage.setItem("dict-rev", reversed ? "1" : "0");
+  syncSortChips(); haptic(); renderList();
+});
+$("#q").addEventListener("input", renderList);
+
+/* ----- экран добавления ----- */
+function showScreen(name) {
+  $("#screen-dict").classList.toggle("hidden", name !== "dict");
+  $("#screen-add").classList.toggle("hidden", name !== "add");
+  $("#tab-dict").classList.toggle("on", name === "dict");
+  $("#tab-add").classList.toggle("on", name === "add");
+  syncBack();
+  window.scrollTo(0, 0);
+}
+// Кнопка «Назад» Telegram закрывает то, что открыто сверху
+function syncBack() {
+  const on = sheetMode || selecting || !$("#screen-add").classList.contains("hidden");
+  if (tg?.BackButton) on ? tg.BackButton.show() : tg.BackButton.hide();
+}
+function goBack() {
+  if (sheetMode) closeSheet();
+  else if (selecting) clearSelection();
+  else closeAdd();
+}
+let addGroups = new Set();   // группы, отмеченные на экране добавления
+function renderAddGroups() {
+  $("#add-groups").innerHTML = groups.map(g => `<button class="chip${addGroups.has(g.id) ? " on" : ""}" data-g="${g.id}">${esc(g.n)}</button>`).join("");
+}
+$("#add-groups").addEventListener("click", e => {
+  const id = e.target.closest("[data-g]")?.dataset.g; if (!id) return;
+  addGroups.has(id) ? addGroups.delete(id) : addGroups.add(id);
+  haptic(); renderAddGroups();
+});
+function openAdd(w = "", t = "", edit = false) {
+  editingKey = edit ? w : null;
+  $("#add-title").textContent = edit ? "✏️ Изменить слово" : "➕ Новое слово";
+  $("#btn-cancel-edit").classList.toggle("hidden", !edit);
+  $("#word").value = w; $("#translation").value = t;
+  // новое слово сразу попадает в открытую сейчас группу
+  addGroups = new Set(edit ? groupsOf(find(w)).map(g => g.id) : groupFilter && groupFilter !== "none" ? [groupFilter] : []);
+  renderAddGroups();
+  $("#variants").innerHTML = ""; $("#tr-src").textContent = "";
+  checkExists();
+  showScreen("add");
+  if (!w) setTimeout(() => $("#word").focus(), 50);
+}
+function closeAdd() { editingKey = null; showScreen("dict"); renderList(); }
+
+function checkExists() {
+  const w = $("#word").value.trim();
+  const x = w && find(w);
+  const box = $("#exists");
+  if (x && key(x.w) !== key(editingKey || "")) {
+    box.innerHTML = `📌 Уже в словаре: <b>${esc(x.w)}</b> — ${esc(x.t)}<br><span class="muted">При сохранении перевод обновится.</span>`;
+    box.classList.remove("hidden");
+  } else box.classList.add("hidden");
+}
+
+let trReq = 0;
+async function doTranslate() {
+  const w = $("#word").value.trim();
+  if (!w) { $("#word").focus(); return; }
+  const id = ++trReq, btn = $("#btn-translate");
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  $("#variants").innerHTML = ""; $("#tr-src").textContent = "";
+  try {
+    const r = await translate(w);
+    if (id !== trReq) return;
+    $("#translation").value = r.main;
+    $("#tr-src").textContent = "Источник: " + r.src;
+    $("#variants").innerHTML = r.alts.map(a => `<button class="chip" data-v="${esc(a)}">${esc(a)}</button>`).join("");
+    haptic();
+  } catch (e) {
+    if (id !== trReq) return;
+    toast("Не получилось перевести автоматически — введи перевод сам");
+    $("#translation").focus();
+  } finally {
+    if (id === trReq) { btn.disabled = false; btn.textContent = "🌐 Перевести"; }
+  }
+}
+$("#variants").addEventListener("click", e => {
+  const c = e.target.closest("[data-v]"); if (!c) return;
+  const cur = $("#translation").value.trim();
+  const parts = cur ? cur.split(/\s*,\s*/) : [];
+  if (!parts.some(p => key(p) === key(c.dataset.v))) parts.push(c.dataset.v);
+  $("#translation").value = parts.join(", ");
+  c.classList.add("on"); haptic();
+});
+
+$("#btn-translate").onclick = doTranslate;
+$("#word").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); doTranslate(); } });
+$("#word").addEventListener("input", checkExists);
+$("#lang").addEventListener("change", () => { localStorage.setItem("dict-lang", $("#lang").value); if ($("#word").value.trim()) doTranslate(); });
+
+$("#btn-save").onclick = () => {
+  const w = $("#word").value.trim(), t = $("#translation").value.trim();
+  if (!w) { toast("Введи слово"); return $("#word").focus(); }
+  if (!t) { toast("Нет перевода — нажми «Перевести» или введи свой"); return $("#translation").focus(); }
+  const isNew = upsert(w, t, [...addGroups]);
+  notify("success");
+  toast((isNew ? "✅ Добавлено: " : "✅ Обновлено: ") + w);
+  if (editingKey) { closeAdd(); return; }
+  openAdd();   // готово к следующему слову
+};
+$("#btn-cancel-edit").onclick = closeAdd;
+
+$("#tab-dict").onclick = () => { haptic(); closeAdd(); };
+$("#tab-add").onclick = () => { haptic(); openAdd(); };
+tg?.BackButton?.onClick(goBack);
+
+/* ================== Старт ================== */
+const locked = () => {
+  document.body.innerHTML = `<div class="empty" style="padding-top:30vh"><div class="big">🔒</div>
+    Это личный словарь.<br>Доступ закрыт.</div>`;
+};
+(async () => {
+  if (!inTelegram && !isLocal) return locked();
+  $("#lang").value = localStorage.getItem("dict-lang") || "auto";
+  syncSortChips();
+  $("#list").innerHTML = `<div class="empty"><span class="spin"></span></div>`;
+  try {
+    const r = await call("load");
+    if (!r.ready) await moveIn();
+    else {
+      adopt(r);
+      if (seedDone !== SEED_VERSION) {
+        const added = addSeed(); seedDone = SEED_VERSION; persist();
+        if (added) toast(`📚 Добавлено из базового списка: ${added} слов`);
+      }
+    }
+  } catch (e) {
+    if (e?.parameters?.code === "FORBIDDEN") return locked();
+    words = []; loadFailed = true;
+    toast("⚠️ Не удалось загрузить словарь: " + (e.message || e));
+  }
+  renderList();
+})();
+</script>
+</body>
+</html>

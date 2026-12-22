@@ -1,2 +1,4 @@
 .claude/
 *.db
+node_modules/
+.tgcloud/

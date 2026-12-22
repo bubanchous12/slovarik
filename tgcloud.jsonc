@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
+  // Страница мини-приложения. Хранение и доступ — в tgcloud/.
+  "static": {
+    "source": "app",
+    // чтобы после публикации Telegram не показывал старую копию страницы
+    "headers": [{ "path": "/*", "set": { "Cache-Control": "no-cache" } }]
+  }
+}
