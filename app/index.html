@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Словарик</title>
+<!-- без адреса страницы в запросах к другим сайтам: иначе озвучка Google отвечает ошибкой 404 -->
+<meta name="referrer" content="same-origin">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
@@ -51,6 +53,15 @@
   .item:last-child { border-bottom: 0; }
   .item b { font-weight: 600; }
   .item .tr { color: var(--hint); }
+  .item { padding-right: 52px; }
+  .item .tags, .item .actions { margin-right: -38px; }
+  .ipa { color: var(--link); font-size: 14px; }
+  .item .ipa { display: inline-block; }
+  .say { position: absolute; right: 4px; top: 2px; background: none; padding: 9px 10px; font-size: 18px; line-height: 1.3; }
+  .say.on { animation: say .8s ease-in-out infinite alternate; }
+  @keyframes say { to { opacity: .35; } }
+  .selecting .say { display: none; }
+  #word-say { flex: 0 0 auto; }
   .item .actions { display: none; gap: 8px; margin-top: 10px; }
   .item.open .actions { display: flex; }
   .item .actions button { flex: 1; padding: 9px; font-size: 14px; }
@@ -145,7 +156,12 @@
           <option value="zh-CN">→ 中文</option>
           <option value="ja">→ 日本語</option>
         </select>
-        <button class="btn" id="btn-translate" style="flex:0 0 auto">🌐 Перевести</button>
+        <button class="btn" id="btn-translate" style="flex:0 0 auto;width:auto">🌐 Перевести</button>
+      </div>
+
+      <div class="row hidden" id="word-sound" style="margin-top:10px">
+        <button class="btn ghost" id="word-say" style="width:auto" aria-label="Озвучить">🔊</button>
+        <span class="ipa" id="word-ipa"></span>
       </div>
 
       <label for="translation">Перевод (можно изменить или ввести свой)</label>
@@ -161,6 +177,7 @@
       <button class="btn danger hidden" id="btn-cancel-edit" style="margin-top:6px">Отменить редактирование</button>
     </div>
     <p class="muted" style="padding:0 6px">Перевод: Google Translate, запасной — MyMemory.
+      Транскрипция: Datamuse, американское произношение.
       Слова хранятся в облаке Telegram и доступны с любого устройства.</p>
   </section>
 
@@ -351,6 +368,11 @@ Vine - лиана
 Tuxedo - смокинг
 Startle - испугать
 Last straw - последняя капля
+</script>
+
+<!-- Произношение слов базового списка (словарь CMU) -->
+<script type="application/json" id="pron">
+{"a":"AH0","accuse":"AH0 K Y UW1 Z","affairs":"AH0 F EH1 R Z","almighty":"AO0 L M AY1 T IY0","am":"AE1 M","amaze":"AH0 M EY1 Z","amusing":"AH0 M Y UW1 Z IH0 NG","ant":"AE1 N T","anxious":"AE1 NG K SH AH0 S","ape":"EY1 P","apparent":"AH0 P EH1 R AH0 N T","apron":"EY1 P R AH0 N","armed":"AA1 R M D","ashamed":"AH0 SH EY1 M D","assignment":"AH0 S AY1 N M AH0 N T","at":"AE1 T","back":"B AE1 K","bald":"B AO1 L D","bank":"B AE1 NG K","barely":"B EH1 R L IY0","basement":"B EY1 S M AH0 N T","be":"B IY1","beneath":"B IH0 N IY1 TH","bow":"B AW1","breakfast":"B R EH1 K F AH0 S T","bumped":"B AH1 M P T","bunch":"B AH1 N CH","burst":"B ER1 S T","busy":"B IH1 Z IY0","caption":"K AE1 P SH AH0 N","cease":"S IY1 S","ceiling":"S IY1 L IH0 NG","chairman":"CH EH1 R M AH0 N","chamber":"CH EY1 M B ER0","chase":"CH EY1 S","commence":"K AH0 M EH1 N S","complicated":"K AA1 M P L AH0 K EY0 T AH0 D","corks":"K AO1 R K S","could":"K UH1 D","crawl":"K R AO1 L","crawled":"K R AO1 L D","cross":"K R AO1 S","crucial":"K R UW1 SH AH0 L","cult":"K AH1 L T","curled":"K ER1 L D","dawn":"D AO1 N","deep":"D IY1 P","delighted":"D IH0 L AY1 T AH0 D","disappointed":"D IH0 S AH0 P OY1 N T IH0 D","dizzy":"D IH1 Z IY0","dope":"D OW1 P","down":"D AW1 N","dreadful":"D R EH1 D F AH0 L","dust":"D AH1 S T","eased":"IY1 Z D","embarrassed":"IH0 M B EH1 R AH0 S T","end":"EH1 N D","envious":"EH1 N V IY0 AH0 S","equation":"IH0 K W EY1 ZH AH0 N","exhausted":"IH0 G Z AO1 S T AH0 D","explore":"IH0 K S P L AO1 R","expression":"IH0 K S P R EH1 SH AH0 N","faint":"F EY1 N T","fancy":"F AE1 N S IY0","fine":"F AY1 N","fix":"F IH1 K S","forth":"F AO1 R TH","freak":"F R IY1 K","frightened":"F R AY1 T AH0 N D","from":"F R AH1 M","gist":"JH IH1 S T","god":"G AA1 D","good":"G UH1 D","gun":"G AH1 N","handcuffed":"HH AE1 N D K AH2 F T","hardly":"HH AA1 R D L IY0","head":"HH EH1 D","herself":"HH ER0 S EH1 L F","hiss":"HH IH1 S","humiliate":"HH Y UW0 M IH1 L IY0 EY0 T","i":"AY1","in":"IH0 N","indeed":"IH0 N D IY1 D","it":"IH1 T","keep":"K IY1 P","kneecaps":"N IY1 K AE0 P S","knot":"N AA1 T","lace":"L EY1 S","lame":"L EY1 M","lapel":"L AH0 P EH1 L","last":"L AE1 S T","leaping":"L IY1 P IH0 NG","lever":"L EH1 V ER0","lice":"L AY1 S","line":"L AY1 N","lit":"L IH1 T","looking":"L UH1 K IH0 NG","loom":"L UW1 M","machine":"M AH0 SH IY1 N","me":"M IY1","measure":"M EH1 ZH ER0","minor":"M AY1 N ER0","miserable":"M IH1 Z ER0 AH0 B AH0 L","mob":"M AA1 B","mop":"M AA1 P","my":"M AY1","nearly":"N IH1 R L IY0","never":"N EH1 V ER0","nod":"N AA1 D","odd":"AA1 D","of":"AH1 V","offence":"AH0 F EH1 N S","on":"AA1 N","outer":"AW1 T ER0","over":"OW1 V ER0","overall":"OW1 V ER0 AO0 L","peculiar":"P AH0 K Y UW1 L Y ER0","pin":"P IH1 N","pit":"P IH1 T","pitcher":"P IH1 CH ER0","plug":"P L AH1 G","poke":"P OW1 K","pretty":"P R IH1 T IY0","properly":"P R AA1 P ER0 L IY0","pull":"P UH1 L","punch":"P AH1 N CH","rape":"R EY1 P","reckon":"R EH1 K AH0 N","relieved":"R IH0 L IY1 V D","remarkable":"R IH0 M AA1 R K AH0 B AH0 L","ridge":"R IH1 JH","rope":"R OW1 P","rubbish":"R AH1 B IH0 SH","ruler":"R UW1 L ER0","rumble":"R AH1 M B AH0 L","scenery":"S IY1 N ER0 IY0","scorch":"S K AO1 R CH","scratch":"S K R AE1 CH","shallow":"SH AE1 L OW0","shelling":"SH EH1 L IH0 NG","shield":"SH IY1 L D","shoplifting":"SH AA1 P L IH0 F T IH0 NG","shrubs":"SH R AH1 B Z","sight":"S AY1 T","sin":"S IH1 N","slope":"S L OW1 P","snatch":"S N AE1 CH","some":"S AH1 M","space":"S P EY1 S","spangle":"S P AE1 NG G AH0 L","spear":"S P IH1 R","split":"S P L IH1 T","squashed":"S K W AA1 SH T","starboard":"S T AA1 R B ER0 D","startle":"S T AA1 R T AH0 L","starve":"S T AA1 R V","state":"S T EY1 T","stay":"S T EY1","stern":"S T ER1 N","stick":"S T IH1 K","sticking":"S T IH1 K IH0 NG","stoned":"S T OW1 N D","strap":"S T R AE1 P","straw":"S T R AO1","street":"S T R IY1 T","stuck":"S T AH1 K","stumble":"S T AH1 M B AH0 L","supper":"S AH1 P ER0","suspicious":"S AH0 S P IH1 SH AH0 S","swimming":"S W IH1 M IH0 NG","swing":"S W IH1 NG","switchboard":"S W IH1 CH B AO0 R D","tapped":"T AE1 P T","teeth":"T IY1 TH","temptation":"T EH0 M T EY1 SH AH0 N","the":"DH AH0","then":"DH EH1 N","there":"DH EH1 R","thick":"TH IH1 K","tiring":"T AY1 R IH0 NG","to":"T UW1","together":"T AH0 G EH1 DH ER0","torture":"T AO1 R CH ER0","tossed":"T AO1 S T","trench":"T R EH1 N CH","trunks":"T R AH1 NG K S","tuxedo":"T AH0 K S IY1 D OW0","unbuckle":"AH2 N B AH1 K AH0 L","up":"AH1 P","vendor":"V EH1 N D ER0","vine":"V AY1 N","wander":"W AA1 N D ER0","wandered":"W AA1 N D ER0 D","ward":"W AO1 R D","webbed":"W EH1 B D","were":"W ER0","wrap":"R AE1 P","you":"Y UW1"}
 </script>
 
 <script>
@@ -671,6 +693,114 @@ async function translate(text) {
   catch { return await viaMyMemory(text, tl); }
 }
 
+/* ================== Транскрипция и озвучка ================== */
+// Изучаемая сторона пары: нерусская. У «собака — dog, hound» это «dog».
+const studied = x => isCyr(x.w) && !isCyr(x.t) ? x.t.split(/[,;(]/)[0].trim() : x.w;
+const splitWords = s => s.toLowerCase().replace(/[’`]/g, "'").match(/[a-z]+(?:'[a-z]+)*/g) || [];
+// Произношение слов (американское, словарь CMU). Базовый список уже здесь, для новых слов — запрос
+// в Datamuse, ответ запоминается на устройстве. Пустая строка — слова в словаре нет.
+const PRON = JSON.parse(document.getElementById("pron").textContent);
+let pronSaved = {};
+try { pronSaved = JSON.parse(localStorage.getItem("dict-pron")) || {}; } catch {}
+const pronOf = w => PRON[w] ?? pronSaved[w];
+const VOWELS = { AA: "ɑː", AE: "æ", AO: "ɔː", AW: "aʊ", AY: "aɪ", EH: "ɛ", EY: "eɪ", IH: "ɪ", IY: "iː", OW: "oʊ", OY: "ɔɪ", UH: "ʊ", UW: "uː" };
+const CONS = { B: "b", CH: "tʃ", D: "d", DH: "ð", F: "f", G: "ɡ", HH: "h", JH: "dʒ", K: "k", L: "l", M: "m", N: "n", NG: "ŋ", P: "p", R: "r", S: "s", SH: "ʃ", T: "t", TH: "θ", V: "v", W: "w", Y: "j", Z: "z", ZH: "ʒ" };
+// с каких сочетаний согласных может начинаться слог: перед ними ставится знак ударения
+const ONSETS = new Set(("P R,P L,P Y,B R,B L,B Y,T R,T W,D R,D W,K R,K L,K W,K Y,G R,G L,G W,F R,F L,F Y,V Y,M Y,HH Y,TH R,SH R,"
+  + "S P,S T,S K,S M,S N,S L,S W,S F,S P R,S P L,S T R,S K R,S K W").split(","));
+const WEAK = new Set("a an the to of and at in on it is am are was were i my me you your her his him for from with as".split(" "));
+function toIpa(pron, weak) {
+  if (weak && pron === "T UW1") return "tə";
+  const ph = pron.split(" "), isV = p => /\d$/.test(p), many = ph.filter(isV).length > 1;
+  const out = ph.map(p => {
+    if (!isV(p)) return CONS[p] || "";
+    const v = p.slice(0, 2), n = p[2];
+    if (v === "AH") return n === "0" || weak ? "ə" : "ʌ";
+    if (v === "ER") return n === "0" ? "ər" : "ɜːr";
+    return n === "0" && v === "IY" ? "i" : VOWELS[v];
+  });
+  if (!weak) ph.forEach((p, i) => {
+    if (!/[12]$/.test(p) || (p[2] === "1" && !many)) return;
+    let from = i;   // начало слога: самое длинное допустимое сочетание согласных перед гласной
+    while (from > 0 && !isV(ph[from - 1])) {
+      const on = ph.slice(from - 1, i);
+      if (on.length === 1 ? on[0] === "NG" : !ONSETS.has(on.join(" "))) break;
+      from--;
+    }
+    if (from > 0 && !ph.slice(0, from).some(isV)) from = 0;
+    out[from] = (p[2] === "1" ? "ˈ" : "ˌ") + out[from];
+  });
+  return out.join("");
+}
+// undefined — ещё не загружена, "" — транскрипции нет
+function ipaOf(text) {
+  if (!/^[\x20-\x7e’‘“”–—…]+$/.test(text)) return "";   // не английский
+  const ws = splitWords(text);
+  if (!ws.length || ws.length > 12) return "";
+  const ps = ws.map(pronOf);
+  if (ps.some(p => p === undefined)) return undefined;
+  if (ps.some(p => !p)) return "";
+  return "/" + ps.map((p, i) => toIpa(p, ws.length > 1 && WEAK.has(ws[i]))).join(" ") + "/";
+}
+const ipaHtml = x => ` <span class="ipa" data-ipa="${esc(studied(x))}">${esc(ipaOf(studied(x)) || "")}</span>`;
+const showIpa = () => document.querySelectorAll("[data-ipa]").forEach(el => { el.textContent = ipaOf(el.dataset.ipa) || ""; });
+
+const pronBusy = new Map();   // слово → запрос; неудачные пробуем снова при следующем запуске
+const pronQueue = [];
+let pronActive = 0;
+function askPron(w) {
+  if (pronBusy.has(w)) return pronBusy.get(w);
+  const p = new Promise(done => pronQueue.push([w, done]));
+  pronBusy.set(w, p); runPron();
+  return p;
+}
+async function runPron() {
+  if (pronActive >= 4 || !pronQueue.length) return;
+  pronActive++;
+  const [w, done] = pronQueue.shift(), stop = new AbortController(), timer = setTimeout(() => stop.abort(), 10000);
+  try {
+    const r = await fetch("https://api.datamuse.com/words?max=1&md=r&sp=" + encodeURIComponent(w), { signal: stop.signal });
+    if (!r.ok) throw new Error("datamuse " + r.status);
+    const hit = (await r.json())[0];
+    pronSaved[w] = hit?.word === w && hit.tags?.find(t => t.startsWith("pron:"))?.slice(5).trim() || "";
+    try { localStorage.setItem("dict-pron", JSON.stringify(pronSaved)); } catch {}
+  } catch {}
+  clearTimeout(timer); pronActive--; done(); runPron();
+}
+async function loadIpa(texts) {
+  const need = [...new Set(texts.filter(t => ipaOf(t) === undefined).flatMap(splitWords))].filter(w => pronOf(w) === undefined);
+  await Promise.all(need.map(w => askPron(w).then(showIpa)));
+}
+
+// Озвучка: голос Google, а если он недоступен — голос самого устройства.
+const voiceLang = s => isCyr(s) ? "ru" : /[぀-ヿ]/.test(s) ? "ja" : /[一-鿿]/.test(s) ? "zh-CN" : /[ğşı]/i.test(s) ? "tr"
+  : /[ñ¿¡]/i.test(s) ? "es" : /[äöüß]/i.test(s) ? "de" : /[éèêëçàâîïôûœ]/i.test(s) ? "fr" : "en";
+let player = null, sayNo = 0;
+function speak(text, btn) {
+  const id = ++sayNo, lang = voiceLang(text);
+  document.querySelectorAll(".say.on").forEach(b => b.classList.remove("on"));
+  btn?.classList.add("on");
+  const end = () => btn?.classList.remove("on");
+  player ||= new Audio();
+  player.pause(); window.speechSynthesis?.cancel();
+  let fell = false;
+  const fallback = () => {
+    if (fell || id !== sayNo) return;
+    fell = true; clearTimeout(timer); player.pause();
+    if (!("speechSynthesis" in window)) { end(); return toast("🔇 Озвучка сейчас недоступна, проверьте интернет"); }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = { en: "en-US", ru: "ru-RU" }[lang] || lang; u.onend = u.onerror = end;
+    speechSynthesis.speak(u);
+  };
+  const timer = setTimeout(fallback, 6000);
+  player.onplaying = () => clearTimeout(timer);
+  player.onended = () => id === sayNo && end();
+  player.onerror = fallback;
+  // сервис принимает до 200 символов
+  player.src = "https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=" + lang + "&q=" + encodeURIComponent(text.slice(0, 200));
+  player.play().catch(e => { if (e.name !== "AbortError") fallback(); });
+}
+
 /* ================== Интерфейс ================== */
 const $ = s => document.querySelector(s);
 const esc = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -693,14 +823,14 @@ function toast(msg, undo) {
 }
 
 const itemHtml = ({ x, a, b }, q) => {
-  const tags = groupsOf(x).map(g => esc(g.n)).join(" · ");
+  const tags = groupsOf(x).map(g => esc(g.n)).join(" · "), en = isCyr(x.w) && !isCyr(x.t) ? x.t : x.w;
   return `<div class="item${selected.has(key(x.w)) ? " sel" : ""}" data-k="${esc(key(x.w))}">
-      <b>${hl(a, q)}</b> <span class="tr">— ${hl(b, q)}</span>
+      <b>${hl(a, q)}</b>${a === en ? ipaHtml(x) : ""} <span class="tr">— ${hl(b, q)}</span>${b === en ? ipaHtml(x) : ""}
+      <button class="say" data-act="speak" aria-label="Озвучить">🔊</button>
       <div class="tags">${tags || "Без группы"}</div>
       <div class="actions">
         <button class="btn ghost" data-act="edit" aria-label="Изменить">✏️</button>
         <button class="btn ghost" data-act="grp">📁 Группа</button>
-        <button class="btn ghost" data-act="speak" aria-label="Озвучить">🔊</button>
         <button class="btn danger" data-act="del" aria-label="Удалить">🗑</button>
       </div></div>`;
 };
@@ -724,6 +854,10 @@ $("#groups").addEventListener("click", e => {
 });
 
 function renderList() {
+  drawList();
+  if (words.length) loadIpa(words.map(studied));
+}
+function drawList() {
   renderGroupChips();
   $("#hold-hint").classList.toggle("hidden", !words.length || localStorage.getItem("dict-held") === "1");
   const q = $("#q").value.trim();
@@ -940,19 +1074,12 @@ $("#list").addEventListener("click", e => {
   } else if (act === "edit") {
     openAdd(x.w, x.t, true);
   } else if (act === "speak") {
-    speak(x.w);
+    speak(studied(x), e.target.closest("[data-act]"));
   } else {
     document.querySelectorAll(".item.open").forEach(el => el !== item && el.classList.remove("open"));
     item.classList.toggle("open"); haptic();
   }
 });
-
-function speak(text) {
-  if (!("speechSynthesis" in window)) return toast("Озвучка недоступна");
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = isCyr(text) ? "ru-RU" : "en-US";
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
-}
 
 function syncSortChips() {
   document.querySelectorAll("#sort [data-sort]").forEach(c => c.classList.toggle("on", c.dataset.sort === sortMode));
@@ -1008,7 +1135,7 @@ function openAdd(w = "", t = "", edit = false) {
   addGroups = new Set(edit ? groupsOf(find(w)).map(g => g.id) : groupFilter && groupFilter !== "none" ? [groupFilter] : []);
   renderAddGroups();
   $("#variants").innerHTML = ""; $("#tr-src").textContent = "";
-  checkExists();
+  checkExists(); syncSound();
   showScreen("add");
   if (!w) setTimeout(() => $("#word").focus(), 50);
 }
@@ -1024,6 +1151,20 @@ function checkExists() {
   } else box.classList.add("hidden");
 }
 
+// транскрипция и озвучка на экране добавления
+let soundTimer = null;
+const typedWord = () => studied({ w: $("#word").value.trim(), t: $("#translation").value.trim() });
+function syncSound() {
+  const s = typedWord();
+  $("#word-sound").classList.toggle("hidden", !s);
+  $("#word-ipa").dataset.ipa = s; $("#word-ipa").textContent = ipaOf(s) || "";
+  clearTimeout(soundTimer);
+  if (s) soundTimer = setTimeout(() => loadIpa([s]), 600);   // не спрашиваем на каждую букву
+}
+$("#word-say").onclick = () => { haptic(); speak(typedWord(), null); };
+$("#word").addEventListener("input", syncSound);
+$("#translation").addEventListener("input", syncSound);
+
 let trReq = 0;
 async function doTranslate() {
   const w = $("#word").value.trim();
@@ -1034,7 +1175,7 @@ async function doTranslate() {
   try {
     const r = await translate(w);
     if (id !== trReq) return;
-    $("#translation").value = r.main;
+    $("#translation").value = r.main; syncSound();
     $("#tr-src").textContent = "Источник: " + r.src;
     $("#variants").innerHTML = r.alts.map(a => `<button class="chip" data-v="${esc(a)}">${esc(a)}</button>`).join("");
     haptic();
@@ -1052,7 +1193,7 @@ $("#variants").addEventListener("click", e => {
   const parts = cur ? cur.split(/\s*,\s*/) : [];
   if (!parts.some(p => key(p) === key(c.dataset.v))) parts.push(c.dataset.v);
   $("#translation").value = parts.join(", ");
-  c.classList.add("on"); haptic();
+  c.classList.add("on"); haptic(); syncSound();
 });
 
 $("#btn-translate").onclick = doTranslate;
